@@ -201,7 +201,11 @@ def equipment_picker(state, default_value="") -> rx.Component:
             "f-equip-busca",
             "Mostra até 25 resultados; refine a busca para encontrar outros equipamentos.",
         ),
-        rx.cond(state.equip_searching, rx.text("Buscando…", size="1", role="status"), rx.fragment()),
+        rx.cond(
+            state.equip_searching,
+            rx.text("Buscando…", size="1", role="status"),
+            rx.cond(state.equip_message != "", rx.text(state.equip_message, size="1", color_scheme="amber", role="status"), rx.fragment()),
+        ),
         native_select("Equipamento", "equipamento_id", state.equip_options, required=True, default_value=default_value),
         spacing="2",
         width="100%",

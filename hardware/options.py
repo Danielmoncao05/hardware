@@ -29,6 +29,8 @@ class OptionsState(AuthState):
     equip_query: str = ""
     equip_options: list[dict] = []
     equip_searching: bool = False
+    # Aviso abaixo da busca: nada encontrado ou falha na consulta (vazio quando há resultados)
+    equip_message: str = ""
 
     # Momento (time.time) em que cada lista de opções foi carregada; listas com menos de OPTIONS_TTL segundos
     # são reaproveitadas entre páginas para poupar requisições ao Xano
@@ -80,8 +82,9 @@ class OptionsState(AuthState):
         """Busca equipamentos ativos por nome, patrimônio ou número de série (primeiros 25 resultados).
         preselect_id mantém selecionável um equipamento pré-filtrado mesmo que ele não esteja nos resultados."""
         self.equip_searching = True
+        self.equip_message = ""
         try:
-            page = api.as_page(await self.call("GET", "inventory", "equipamentos", params={"q": query.strip() or None, "per_page": 25}))
+            page = api.as_page(await self.call("GET", "inventory", "equipamentos", params={"q": search_pattern(query), "per_page": 25}))
             options = [{"value": str(e["id"]), "label": f"{e['numero_patrimonio']} — {e['nome']}"} for e in page["items"]]
             if preselect_id and preselect_id not in {o["value"] for o in options}:
                 try:
@@ -90,8 +93,11 @@ class OptionsState(AuthState):
                 except api.ApiError:
                     pass
             self.equip_options = options
-        except api.ApiError:
+            if query.strip() and not page["items"]:
+                self.equip_message = f"Nenhum equipamento encontrado para “{query.strip()}”. Tente parte do nome ou o patrimônio."
+        except api.ApiError as err:
             self.equip_options = []
+            self.equip_message = f"Não foi possível buscar equipamentos: {err.message}"
         finally:
             self.equip_searching = False
 
@@ -100,6 +106,13 @@ class OptionsState(AuthState):
         """Busca enquanto digita, com debounce (dispensa o Enter, então nunca envia o formulário em volta)."""
         self.equip_query = value
         await self._search_equipment(value)
+
+
+def search_pattern(query: str) -> str | None:
+    """Texto digitado -> trecho para a busca da API, que procura por "%trecho%" sem diferenciar maiúsculas (ILIKE).
+    Os espaços viram curinga, então cada palavra pode estar separada por espaço, hífen ou outro texto:
+    "Raio X" encontra "Raio-x 17" e "bomba 08" encontra "Bomba de infusão 08"."""
+    return "%".join(query.split()) or None
 
 
 def page_slice(rows: list[dict], page: int, size: int = 25) -> tuple[list[dict], bool]:

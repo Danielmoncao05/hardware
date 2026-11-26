@@ -784,3 +784,30 @@ def test_sector_chart_is_stacked_with_colors_labels_and_legend():
     for label in ("Dispon", "Em manuten", "Com problemas cr"):
         assert rendered.count(label) >= 2, label  # nome da série (tooltip) e item da legenda
     assert "angle:0" in rendered and 'textAnchor:"middle"' in rendered
+
+
+# ------------------------------------------------------------------ busca de equipamento nos formulários
+def test_equipment_search_treats_spaces_as_wildcards():
+    from hardware.options import search_pattern
+
+    assert search_pattern("Raio X") == "Raio%X"  # encontra "Raio-x 17"
+    assert search_pattern("  bomba   08 ") == "bomba%08"
+    assert search_pattern("DEMO-0017") == "DEMO-0017"
+    assert search_pattern("   ") is None
+
+
+def test_equipment_search_reports_no_results_and_errors():
+    from types import SimpleNamespace
+
+    from hardware.options import OptionsState
+
+    async def empty(*_a, **_k):
+        return {"items": [], "nextPage": None}
+
+    async def failing(*_a, **_k):
+        raise api.ApiError(500, "falha")
+
+    for call, expected in ((empty, "Nenhum equipamento encontrado"), (failing, "Não foi possível buscar")):
+        ns = SimpleNamespace(equip_searching=False, equip_message="", equip_options=[{"value": "1"}], call=call)
+        _run(OptionsState._search_equipment(ns, "Raio X"))
+        assert ns.equip_options == [] and ns.equip_message.startswith(expected) and not ns.equip_searching
