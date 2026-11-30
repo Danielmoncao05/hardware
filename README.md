@@ -82,12 +82,18 @@ git clone https://github.com/Danielmoncao05/hardware
 # Acessar a pasta do projeto
 cd hardware
 
+# Criar e ativar o ambiente virtual
+python -m venv .venv
+.venv\Scripts\activate
+
 # Instalar as dependências
 pip install -r requirements.txt
 
 # Executar a aplicação
-reflex run
+python -m reflex run
 ```
+
+No Windows, use `python -m reflex` em vez de só `reflex`. O Controle Inteligente de Aplicativos pode bloquear o `reflex.exe` com a mensagem "Uma política de Controle de Aplicativo bloqueou este arquivo". Outra opção é dar dois cliques em `rodar.cmd` (ou rodar `rodar.cmd` no terminal): ele cria o `.venv` na primeira vez, instala as dependências e sobe o app em `http://localhost:3000`.
 
 Configure a variável de ambiente `XANO_BASE_URL` com o endereço da API do Xano.
 
